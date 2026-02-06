@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>PolyTrack Mini</title>
+  <style>
+    body { margin: 0; overflow: hidden; background: #000; }
+    #ui {
+      position: fixed;
+      top: 10px;
+      left: 10px;
+      color: white;
+      font-family: Arial;
+      font-size: 14px;
+    }
+  </style>
+</head>
+<body>
+<div id="ui">W: Accelerate | S: Brake | A/D: Steer</div>
+
+<script type="module">
+import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160/build/three.module.js";
+
+// Scene
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x87b5ff);
+
+// Camera
+const camera = new THREE.PerspectiveCamera(60, window.innerWidth/window.innerHeight, 0.1, 500);
+
+// Renderer
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(window.innerWidth, window.innerHeight);
+document.body.appendChild(renderer.domElement);
+
+// Lights
+scene.add(new THREE.HemisphereLight(0xffffff, 0x444444, 1));
+const sun = new THREE.DirectionalLight(0xffffff, 0.8);
+sun.position.set(10, 20, 10);
+scene.add(sun);
+
+// Ground
+const ground = new THREE.Mesh(
+  new THREE.PlaneGeometry(400, 400),
+  new THREE.MeshLambertMaterial({ color: 0x4caf50 })
+);
+ground.rotation.x = -Math.PI / 2;
+scene.add(ground);
+
+// Track
+const track = new THREE.Mesh(
+  new THREE.TorusGeometry(50, 6, 6, 40),
+  new THREE.MeshLambertMaterial({ color: 0x555555 })
+);
+track.rotation.x = Math.PI / 2;
+track.position.y = 0.05;
+scene.add(track);
+
+// Car
+const car = new THREE.Group();
+
+const body = new THREE.Mesh(
+  new THREE.BoxGeometry(2, 0.6, 4),
+  new THREE.MeshLambertMaterial({ color: 0xff3333 })
+);
+body.position.y = 0.6;
+car.add(body);
+
+const top = new THREE.Mesh(
+  new THREE.BoxGeometry(1.4, 0.6, 1.6),
+  new THREE.MeshLambertMaterial({ color: 0xff7777 })
+);
+top.position.set(0, 1, -0.3);
+car.add(top);
+
+car.position.set(50, 0, 0);
+scene.add(car);
+
+// Controls
+let speed = 0;
+const maxSpeed = 0.8;
+const accel = 0.025;
+const friction = 0.96;
+
+const keys = {};
+window.addEventListener("keydown", e => keys[e.key.toLowerCase()] = true);
+window.addEventListener("keyup", e => keys[e.key.toLowerCase()] = false);
+
+function updateCar() {
+  if (keys["w"]) speed += accel;
+  if (keys["s"]) speed -= accel;
+
+  speed = THREE.MathUtils.clamp(speed, -maxSpeed, maxSpeed);
+
+  if (keys["a"]) car.rotation.y += 0.04 * Math.sign(speed || 1);
+  if (keys["d"]) car.rotation.y -= 0.04 * Math.sign(speed || 1);
+
+  car.translateZ(speed);
+  speed *= friction;
+}
+
+// Camera follow
+function updateCamera() {
+  const offset = new THREE.Vector3(0, 6, 10).applyQuaternion(car.quaternion);
+  camera.position.copy(car.position).add(offset);
+  camera.lookAt(car.position);
+}
+
+// Resize
+window.addEventListener("resize", () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+// Loop
+function animate() {
+  requestAnimationFrame(animate);
+  updateCar();
+  updateCamera();
+  renderer.render(scene, camera);
+}
+animate();
+</script>
+</body>
+</html>
